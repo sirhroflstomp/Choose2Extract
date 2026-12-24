@@ -13,7 +13,7 @@ A client-side BepInEx plugin for SPT that stops extraction from starting the mom
 
 ## Installation
 
-1. Download the latest release archive.
+1. Download `sirhroflstomp-Choose2Extract-<version>-SPT5.0.zip` from the latest release (not the "Source code" archives).
 2. Extract it into your SPT folder, so that this file ends up in place:
    `BepInEx/plugins/sirhroflstomp-Choose2Extract/sirhroflstomp-Choose2Extract.dll`
 3. Start the game.
@@ -44,7 +44,7 @@ Settings are in `BepInEx/config/com.sirhroflstomp.choose2extract.cfg` after the 
 
 ## Compatibility
 
-Developed and tested on SPT 4.1.3. It patches the exfiltration and interaction code of the game client, so other mods that change how extracts start may conflict.
+This version targets SPT 5.0 and is not yet tested in game. For SPT 4.1, use version 1.0.0. It patches the exfiltration and interaction code of the game client, so other mods that change how extracts start may conflict.
 
 ## Uninstalling
 
@@ -52,7 +52,7 @@ Delete the `BepInEx/plugins/sirhroflstomp-Choose2Extract` folder. Extracts go ba
 
 ## Building
 
-You need the .NET SDK and an SPT install, since the project references the game's assemblies and does not ship them.
+You need the .NET 10 SDK and an SPT 5.0 install that has been launched once, since the project references the game's assemblies and does not ship them.
 
 Tell the build where SPT is, either on the command line:
 

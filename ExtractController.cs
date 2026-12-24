@@ -1,11 +1,10 @@
 using System;
-using System.Reflection;
 using Comfort.Common;
 using EFT;
 using EFT.Communications;
 using EFT.Interactive;
 using EFT.UI;
-using HarmonyLib;
+using SPTushonka.Reflection.Il2Cpp;
 
 namespace Choose2Extract
 {
@@ -15,9 +14,6 @@ namespace Choose2Extract
     /// </summary>
     internal static class ExtractController
     {
-        private static readonly MethodInfo ProceedMethod =
-            AccessTools.Method(typeof(ExfiltrationPoint), "Proceed", new[] { typeof(Player), typeof(bool) });
-
         // Zone the player is standing in, waiting for a confirmation
         private static ExfiltrationPoint _pendingPoint;
         private static Player _pendingPlayer;
@@ -84,11 +80,7 @@ namespace Choose2Extract
 
         private static bool HasUnmetRequirements(ExfiltrationPoint point, Player player)
         {
-            foreach (var unmet in point.UnmetRequirements(player))
-            {
-                return true;
-            }
-            return false;
+            return point.UnmetRequirements(player).ToManagedList().Count > 0;
         }
 
         private static void SetPending(ExfiltrationPoint point, Player player, bool manuallyStarted)
@@ -103,7 +95,7 @@ namespace Choose2Extract
             _prompt.Actions.Add(new InteractionAction
             {
                 Name = Settings.PromptName.Value,
-                Action = Confirm
+                Action = (Action)Confirm
             });
 
             player.ForceInteractionsChanged();
@@ -129,10 +121,10 @@ namespace Choose2Extract
 
             if (_owner != null && oldPrompt != null)
             {
-                var current = InteractionStateAccess.Read(_owner);
+                var current = _owner.AvailableInteractionState.Value;
                 if (current != null && (current == oldPrompt || current == oldCombined))
                 {
-                    InteractionStateAccess.Write(_owner, null);
+                    _owner.AvailableInteractionState.Value = null;
                 }
             }
 
@@ -148,12 +140,12 @@ namespace Choose2Extract
         {
             if (_prompt == null || _owner == null) return;
 
-            var current = InteractionStateAccess.Read(_owner);
+            var current = _owner.AvailableInteractionState.Value;
 
             if (current == null)
             {
                 _prompt.InitSelected();
-                InteractionStateAccess.Write(_owner, _prompt);
+                _owner.AvailableInteractionState.Value = _prompt;
                 return;
             }
 
@@ -163,10 +155,18 @@ namespace Choose2Extract
                 current == transit.AvailableInteractionState)
             {
                 _combinedPrompt = new AvailableInteractionState { Error = current.Error };
-                _combinedPrompt.Actions.AddRange(_prompt.Actions);
-                _combinedPrompt.Actions.AddRange(current.Actions);
+                AddActions(_combinedPrompt, _prompt);
+                AddActions(_combinedPrompt, current);
                 _combinedPrompt.InitSelected();
-                InteractionStateAccess.Write(_owner, _combinedPrompt);
+                _owner.AvailableInteractionState.Value = _combinedPrompt;
+            }
+        }
+
+        private static void AddActions(AvailableInteractionState target, AvailableInteractionState source)
+        {
+            for (int i = 0; i < source.Actions.Count; i++)
+            {
+                target.Actions.Add(source.Actions[i]);
             }
         }
 
@@ -190,7 +190,7 @@ namespace Choose2Extract
             var player = _pendingPlayer;
             float seconds = Settings.HoldSeconds.Value;
 
-            if (!(player.CurrentState is IdlePlayerState))
+            if (player.CurrentState.TryCast<IdlePlayerState>() == null)
             {
                 NotificationManager.DisplayMessageNotification("NeedIdle".Localized());
                 return;
@@ -199,7 +199,14 @@ namespace Choose2Extract
             _holding = true;
             GetTimerPanel().Show(seconds, Settings.HoldText.Value);
 
-            player.CurrentManagedState.Plant(true, true, seconds, (bool successful) =>
+            player.CurrentManagedState.Plant(true, true, seconds,
+                (Action<bool>)(successful => OnHoldFinished(point, player, successful)));
+        }
+
+        // Called by the game, so nothing may be thrown back into it
+        private static void OnHoldFinished(ExfiltrationPoint point, Player player, bool successful)
+        {
+            try
             {
                 _holding = false;
                 CloseTimer();
@@ -211,7 +218,11 @@ namespace Choose2Extract
                 {
                     StartExtract();
                 }
-            });
+            }
+            catch (Exception e)
+            {
+                Plugin.Log.LogError($"Could not finish the hold: {e}");
+            }
         }
 
         private static void StartExtract()
@@ -226,7 +237,7 @@ namespace Choose2Extract
             _starting = true;
             try
             {
-                ProceedMethod.Invoke(point, new object[] { player, manuallyStarted });
+                point.Proceed(player, manuallyStarted);
             }
             catch (Exception e)
             {

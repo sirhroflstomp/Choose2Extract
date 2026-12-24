@@ -17,9 +17,9 @@ namespace Choose2Extract
             var state = transit.AvailableInteractionState;
             if (state == null) return;
 
-            foreach (var action in state.Actions)
+            for (int i = 0; i < state.Actions.Count; i++)
             {
-                action.Name = name;
+                state.Actions[i].Name = name;
             }
         }
     }

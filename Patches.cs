@@ -3,7 +3,7 @@ using EFT;
 using EFT.Interactive;
 using EFT.UI;
 using HarmonyLib;
-using SPT.Reflection.Patching;
+using SPTushonka.Reflection.Patching;
 
 namespace Choose2Extract
 {
@@ -16,9 +16,9 @@ namespace Choose2Extract
         }
 
         [PatchPrefix]
-        private static bool Prefix(ExfiltrationPoint __instance, Player player, bool __1)
+        private static bool Prefix(ExfiltrationPoint __instance, Player __0, bool __1)
         {
-            return !ExtractController.TryIntercept(__instance, player, __1);
+            return !ExtractController.TryIntercept(__instance, __0, __1);
         }
     }
 
@@ -30,9 +30,9 @@ namespace Choose2Extract
         }
 
         [PatchPrefix]
-        private static void Prefix(ExfiltrationPoint __instance, Player obj)
+        private static void Prefix(ExfiltrationPoint __instance, Player __0)
         {
-            ExtractController.OnPlayerExit(__instance, obj);
+            ExtractController.OnPlayerExit(__instance, __0);
         }
     }
 
@@ -63,7 +63,7 @@ namespace Choose2Extract
     {
         protected override MethodBase GetTargetMethod()
         {
-            return AccessTools.Method(typeof(LocationTransitTimerPanel), "Show", new[] { typeof(float), typeof(string) });
+            return AccessTools.DeclaredMethod(typeof(LocationTransitTimerPanel), "Show", new[] { typeof(float), typeof(string) });
         }
 
         [PatchPostfix]

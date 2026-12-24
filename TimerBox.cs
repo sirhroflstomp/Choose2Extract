@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using System.Reflection;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace Choose2Extract
 {
@@ -11,23 +11,22 @@ namespace Choose2Extract
     /// </summary>
     internal static class TimerBox
     {
-        private static readonly Color FallbackColor = new Color32(0x7C, 0xB7, 0x04, 0xDC);
-        private static readonly Dictionary<int, Color> OriginalColors = new Dictionary<int, Color>();
+        private static readonly Color FallbackColor =
+            new Color { r = 0x7C / 255f, g = 0xB7 / 255f, b = 0x04 / 255f, a = 0xDC / 255f };
+        private static readonly Dictionary<IntPtr, Color> OriginalColors = new Dictionary<IntPtr, Color>();
 
-        private static Type _imageType;
-        private static PropertyInfo _colorProperty;
         private static bool _failed;
 
         public static void Apply(Component panel, bool extractStyle)
         {
-            if (_failed || panel == null || !FindImageType()) return;
+            if (_failed || panel == null) return;
 
             try
             {
-                foreach (var image in panel.GetComponentsInChildren(_imageType, true))
+                foreach (var image in panel.GetComponentsInChildren<Image>(true))
                 {
-                    int id = image.GetInstanceID();
-                    var current = (Color)_colorProperty.GetValue(image, null);
+                    var id = image.Pointer;
+                    var current = image.color;
 
                     if (!OriginalColors.TryGetValue(id, out var original))
                     {
@@ -37,7 +36,7 @@ namespace Choose2Extract
                         OriginalColors[id] = current;
                     }
 
-                    _colorProperty.SetValue(image, extractStyle ? GetBoxColor(original) : original, null);
+                    image.color = extractStyle ? GetBoxColor(original) : original;
                 }
             }
             catch (Exception e)
@@ -62,21 +61,6 @@ namespace Choose2Extract
         {
             Color.RGBToHSV(color, out _, out float saturation, out float value);
             return color.a > 0.05f && saturation > 0.35f && value > 0.3f;
-        }
-
-        // UnityEngine.UI isn't referenced by the project, so the Image type is looked up at runtime
-        private static bool FindImageType()
-        {
-            if (_imageType != null) return true;
-
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                _imageType = assembly.GetType("UnityEngine.UI.Image", false);
-                if (_imageType != null) break;
-            }
-
-            _colorProperty = _imageType?.GetProperty("color");
-            return _imageType != null && _colorProperty != null;
         }
     }
 }
